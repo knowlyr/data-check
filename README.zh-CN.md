@@ -21,12 +21,11 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 <br/>
-[![CI](https://github.com/liuxiaotong/data-check/actions/workflows/ci.yml/badge.svg)](https://github.com/liuxiaotong/data-check/actions/workflows/ci.yml)
 [![MCP Tools](https://img.shields.io/badge/MCP_Tools-11-purple.svg)](#mcp-服务器)
 [![Rules](https://img.shields.io/badge/Rules-9_builtin-orange.svg)](#质量规则)
 [![Report Formats](https://img.shields.io/badge/Reports-Markdown%20·%20JSON%20·%20HTML-red.svg)](#快速开始)
 
-[摘要](#摘要-abstract) · [问题陈述](#问题陈述-problem-statement) · [形式化框架](#形式化框架-formal-framework) · [架构](#架构-architecture) · [核心创新](#核心创新-key-innovations) · [快速开始](#快速开始-quick-start) · [质量规则](#质量规则-quality-rules) · [异常检测](#异常检测-anomaly-detection) · [MCP 服务器](#mcp-服务器-mcp-server) · [生态系统](#生态系统-ecosystem) · [参考文献](#参考文献-references)
+[官网介绍](https://knowlyr.com/opensource/data-check.html) · [摘要](#摘要-abstract) · [问题陈述](#问题陈述-problem-statement) · [形式化框架](#形式化框架-formal-framework) · [架构](#架构-architecture) · [核心创新](#核心创新-key-innovations) · [快速开始](#快速开始-quick-start) · [质量规则](#质量规则-quality-rules) · [异常检测](#异常检测-anomaly-detection) · [MCP 服务器](#mcp-服务器-mcp-server) · [生态系统](#生态系统-ecosystem) · [参考文献](#参考文献-references)
 
 </div>
 
@@ -461,20 +460,20 @@ graph LR
 | 层 | 项目 | 说明 | 仓库 |
 |:---|:---|:---|:---|
 | 发现 | **AI Dataset Radar** | 数据集竞争情报、趋势分析 | [GitHub](https://github.com/liuxiaotong/ai-dataset-radar) |
-| 分析 | **DataRecipe** | 逆向分析、Schema 提取、成本估算 | [GitHub](https://github.com/liuxiaotong/data-recipe) |
-| 生产 | **DataSynth** / **DataLabel** | LLM 批量合成 / 轻量标注 | [GitHub](https://github.com/liuxiaotong/data-synth) · [GitHub](https://github.com/liuxiaotong/data-label) |
+| 分析 | **DataRecipe** | 逆向分析、Schema 提取、成本估算 | [GitHub](https://github.com/knowlyr/data-recipe) |
+| 生产 | **DataSynth** / **DataLabel** | LLM 批量合成 / 轻量标注 | [GitHub](https://github.com/knowlyr/data-synth) · [GitHub](https://github.com/knowlyr/data-label) |
 | 质量 | **DataCheck** | 规则验证 · 异常检测 · 分布分析 · 自动修复 | 当前项目 |
-| 审计 | **ModelAudit** | 蒸馏检测、模型指纹 | [GitHub](https://github.com/liuxiaotong/model-audit) |
-| 身份 | **knowlyr-id** | 身份系统 + AI 员工运行时 | [GitHub](https://github.com/liuxiaotong/knowlyr-id) |
-| 协商 | **Crew** | 对抗式多智能体协商 · 持久记忆进化 · MCP 原生 | [GitHub](https://github.com/liuxiaotong/knowlyr-crew) |
-| 训练 | **knowlyr-gym** | Gymnasium 风格 RL 框架 · 过程奖励模型 · SFT/DPO/GRPO | [GitHub](https://github.com/liuxiaotong/knowlyr-gym) |
+| 审计 | **ModelAudit** | 蒸馏检测、模型指纹 | [GitHub](https://github.com/knowlyr/model-audit) |
+| 身份 | **knowlyr-id** | 身份系统 + AI 员工运行时 | — |
+| 协商 | **ensoul** | 对抗式多智能体协商 · 持久记忆进化 · MCP 原生 | [GitHub](https://github.com/knowlyr/ensoul) |
+| 训练 | **knowlyr-gym** | Gymnasium 风格 RL 框架 · 过程奖励模型 · SFT/DPO/GRPO | [GitHub](https://github.com/knowlyr/knowlyr-gym) |
 
 ---
 
 ## 开发 / Development
 
 ```bash
-git clone https://github.com/liuxiaotong/data-check.git
+git clone https://github.com/knowlyr/data-check.git
 cd data-check
 pip install -e ".[all,dev]"
 pytest
@@ -501,5 +500,6 @@ pytest
 ---
 
 <div align="center">
-<sub><a href="https://github.com/liuxiaotong">knowlyr</a> — 多维数据质量验证框架，统计异常检测</sub>
+<sub><a href="https://knowlyr.com/opensource/data-check.html">DataCheck</a> — 多维数据质量验证框架，统计异常检测</sub><br/>
+<sub>Built by <a href="https://github.com/knowlyr">Knowlyr（集识光年）</a> · <a href="https://knowlyr.com">knowlyr.com</a> · <a href="https://knowlyrlab.com">Seven Eighths Lab</a></sub>
 </div>

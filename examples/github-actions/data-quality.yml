@@ -1,6 +1,6 @@
 # Data Quality Check - GitHub Actions Workflow
 # Copy this file to your repo's .github/workflows/ directory.
-# Docs: https://github.com/liuxiaotong/data-check#github-actions
+# Docs: https://github.com/knowlyr/data-check#github-actions
 #
 # Configurable variables:
 #   DATA_DIR:   Directory containing data files (default: "data")

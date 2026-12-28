@@ -101,7 +101,7 @@ report.print_summary()
 
 ## 生态系统 / Ecosystem
 
-DataCheck 是 **knowlyr** 数据基础设施的一部分：
+DataCheck 是 **Knowlyr（集识光年）** 数据基础设施的一部分：
 
 | 层 | 项目 | 职责 |
 |:---|:---|:---|
@@ -113,7 +113,8 @@ DataCheck 是 **knowlyr** 数据基础设施的一部分：
 
 <div align="center">
 <br/>
-<a href="https://github.com/liuxiaotong/data-check">GitHub</a> · <a href="https://pypi.org/project/knowlyr-datacheck/">PyPI</a>
+<a href="https://knowlyr.com/opensource/data-check.html">官网介绍</a> · <a href="https://github.com/knowlyr/data-check">GitHub</a> · <a href="https://pypi.org/project/knowlyr-datacheck/">PyPI</a>
 <br/><br/>
-<sub><a href="https://github.com/liuxiaotong">knowlyr</a> — 多维数据质量验证框架，统计异常检测</sub>
+<sub>DataCheck — 多维数据质量验证框架，统计异常检测</sub><br/>
+<sub>Built by <a href="https://github.com/knowlyr">Knowlyr（集识光年）</a> · <a href="https://knowlyr.com">knowlyr.com</a> · <a href="https://knowlyrlab.com">Seven Eighths Lab</a></sub>
 </div>
