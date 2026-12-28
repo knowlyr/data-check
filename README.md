@@ -11,11 +11,11 @@
 
 <h1>DataCheck</h1>
 
-<h3>Multi-Dimensional Data Quality Validation<br/>with Statistical Anomaly Detection</h3>
+<h3>Multi-Dimensional Data Quality Validation with Statistical Anomaly Detection</h3>
 
-<p><strong>多维数据质量验证框架 — 规则引擎 · 异常检测 · 分布分析 · 自动修复</strong><br/>
-<em>Automated quality validation for LLM training data — composable rules, IQR/Z-score anomaly detection, and auto-fix pipeline</em></p>
+<p><em>Automated quality gate for LLM training data — composable rules, IQR / Z-score anomaly detection, auto-fix, and report diffs.</em></p>
 
+[![CI](https://github.com/knowlyr/data-check/actions/workflows/ci.yml/badge.svg)](https://github.com/knowlyr/data-check/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/knowlyr-datacheck?color=blue)](https://pypi.org/project/knowlyr-datacheck/)
 [![Downloads](https://img.shields.io/pypi/dm/knowlyr-datacheck?color=green)](https://pypi.org/project/knowlyr-datacheck/)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
@@ -25,83 +25,221 @@
 [![Rules](https://img.shields.io/badge/Rules-9_builtin-orange.svg)](#quality-rules)
 [![Report Formats](https://img.shields.io/badge/Reports-Markdown%20·%20JSON%20·%20HTML-red.svg)](#quick-start)
 
-[Project Page](https://knowlyr.com/en/opensource/data-check.html) · [Abstract](#abstract) · [Problem Statement](#problem-statement) · [Formal Framework](#formal-framework) · [Architecture](#architecture) · [Key Innovations](#key-innovations) · [Quick Start](#quick-start) · [Quality Rules](#quality-rules) · [Anomaly Detection](#anomaly-detection) · [MCP Server](#mcp-server) · [Ecosystem](#ecosystem) · [References](#references)
+[Project Page](https://knowlyr.com/en/opensource/data-check.html) · [Installation](#installation) · [Quick Start](#quick-start) · [Quality Rules](#quality-rules) · [Anomaly Detection](#anomaly-detection) · [MCP Server](#mcp-server) · [Architecture](#architecture) · [Formal Framework](#formal-framework) · [Ecosystem](#ecosystem) · [References](#references)
 
 </div>
 
 ---
 
-## Abstract
+**DataCheck** (`knowlyr-datacheck`) is a quality gate for LLM training data. It combines 9 built-in validation rules, YAML custom rules, zero-dependency IQR / Z-score statistical anomaly detection, optional LLM semantic checks, auto-fix (deduplication, whitespace trimming, PII redaction), and before/after report diffs across Markdown, JSON, and HTML reports.
 
-训练数据质量是模型性能的隐性瓶颈——被忽略的格式错误、隐藏的 PII 泄露、未检测的重复样本，任何一个问题都可能在下游放大为系统性偏差。现有质检方案要么是一次性脚本（不可复用），要么是重量级平台（部署成本高），且普遍缺少**统计异常检测**和**自动修复**能力。
+## Installation
 
-DataCheck 提出**可组合规则引擎** (composable rule engine) 驱动的数据质量验证框架：9 条内置规则覆盖完整性、有效性、隐私、一致性四个质量维度，**IQR / Z-score 双方法**自动检测数值和长度异常，**LLM 辅助评估**检查指令清晰度和回复相关性。系统实现「**验证 → 检测 → 分析 → 修复 → 报告**」的端到端管线，输出 Markdown / JSON / HTML 三种格式的结构化质量报告。
+```bash
+pip install knowlyr-datacheck
+```
 
-> **DataCheck** implements a composable rule engine for multi-dimensional data quality validation. The system provides 9 built-in rules (required fields, format, length bounds, PII detection, garbled text, near-duplicate detection via n-gram Jaccard, language consistency), IQR/Z-score statistical anomaly detection, LLM-assisted quality evaluation, auto-fix pipeline (dedup, strip whitespace, PII redaction), and report diff for tracking quality changes over time. Exposes 11 MCP tools for AI IDE integration.
+<details>
+<summary>Optional dependencies</summary>
+
+```bash
+pip install knowlyr-datacheck[stats]    # Statistical extras (numpy, scipy)
+pip install knowlyr-datacheck[mcp]      # MCP server
+pip install knowlyr-datacheck[llm]      # LLM semantic checks (Anthropic / OpenAI)
+pip install knowlyr-datacheck[yaml]     # YAML custom rules
+pip install knowlyr-datacheck[watch]    # File watch mode
+pip install knowlyr-datacheck[all]      # All extras
+```
+
+</details>
+
+## Quick Start
+
+### CLI
+
+```bash
+# Basic check (supports JSON, JSONL, CSV; includes anomaly detection when n >= 10)
+knowlyr-datacheck check data.json
+
+# Validate with a schema and write a Markdown or HTML report
+knowlyr-datacheck check data.json -s schema.json -o report.md
+knowlyr-datacheck check data.json -o report.html -f html
+
+# Enforce a pass-rate threshold in CI
+knowlyr-datacheck check data.json --threshold 0.9 --strict
+
+# End-to-end check -> auto-fix -> diff loop
+knowlyr-datacheck check data.jsonl -o report_v1.json -f json
+knowlyr-datacheck fix data.jsonl -o fixed.jsonl --strip-pii
+knowlyr-datacheck check fixed.jsonl -o report_v2.json -f json
+knowlyr-datacheck diff report_v1.json report_v2.json
+```
+
+<details>
+<summary>Python SDK</summary>
+
+```python
+from datacheck import DataChecker, QualityReport
+
+checker = DataChecker()
+result = checker.check_file("data.json", schema_path="schema.json")
+
+report = QualityReport(result)
+report.print_summary()
+report.save("./report.md")
+```
+
+</details>
+
+<details>
+<summary>Schema Inference, Batching, Watch &amp; DataRecipe Integration</summary>
+
+```bash
+# Infer a schema from existing data
+knowlyr-datacheck infer data.jsonl -o schema.json
+
+# Recursively check a directory and sample large datasets
+knowlyr-datacheck check ./data/ --pattern "*.jsonl" -o report.html -f html
+knowlyr-datacheck check data.jsonl --sample 1000
+
+# Watch a directory with debounce
+knowlyr-datacheck watch ./data/ --debounce 3 --ruleset sft
+
+# LLM-assisted quality check (Anthropic / OpenAI)
+knowlyr-datacheck check data.json --ruleset llm
+knowlyr-datacheck check data.json --ruleset llm --llm-provider openai
+
+# Validate DataRecipe analysis outputs
+knowlyr-datacheck validate ./analysis_output/my_dataset/
+```
+
+</details>
 
 ---
 
-## Problem Statement
+## Quality Rules
 
-LLM 训练数据的质量验证面临三个结构性问题：
+9 built-in rules across 4 preset rulesets (`default`, `sft`, `preference`, `llm`):
 
-| 根本性问题 | 形式化定义 | 现有方案局限 | DataCheck 的方法 |
-|:---|:---|:---|:---|
-| **验证碎片化**<br/>Validation Fragmentation | 质量检查散落在一次性脚本中，规则不可复用 $\implies$ 跨项目重复编写 | 每个团队自建质检脚本，无标准化规则引擎 | 9 条内置规则 + YAML 自定义规则 + 4 种预设规则集（default / sft / preference / llm） |
-| **异常不可见**<br/>Anomaly Invisibility | 分布异常隐藏在大数据集中，人工审查无法覆盖 $\implies$ $\exists x \in D: \|x - \mu\| > k\sigma$ 未被发现 | 无统计异常检测，或依赖外部工具链 | IQR / Z-score 双方法自动检测数值和长度异常值，纯 Python 无依赖 |
-| **反馈断裂**<br/>Feedback Disconnection | 质检结果与修复动作分离，修复后无法验证改进效果 | 检查和修复是独立流程，无报告对比 | 端到端管线：验证 → 修复 → 报告对比 (diff)，量化质量改进 |
-
-> DataCheck 不是通用数据清洗工具。它专注于 **LLM 训练数据的质量门禁** (quality gate)——在数据进入训练管线前，确保其完整性、有效性、隐私合规性和分布合理性。
-
----
-
-## Formal Framework
-
-### Quality Dimensions
-
-数据质量定义为四维向量 $Q(D) = \langle Q_c, Q_u, Q_v, Q_a \rangle$：
-
-| 维度 | 符号 | 度量 | 对应规则 |
-|:---|:---|:---|:---|
-| **完整性** Completeness | $Q_c$ | $1 - \lvert\{x: \exists f \in F_{\text{req}}, x.f = \emptyset\}\rvert / \lvert D\rvert$ | required_fields, non_empty |
-| **唯一性** Uniqueness | $Q_u$ | $1 - \lvert\text{dup}(D)\rvert / \lvert D\rvert$ | duplicate, near_duplicate |
-| **有效性** Validity | $Q_v$ | $1 - \lvert\{x: \neg \text{valid}(x)\}\rvert / \lvert D\rvert$ | format_valid, length_bounds, score_valid |
-| **合规性** Compliance | $Q_a$ | $1 - \lvert\{x: \text{pii}(x) \lor \text{garbled}(x)\}\rvert / \lvert D\rvert$ | pii_detection, garbled_text |
-
-### Composite Quality Score
-
-综合质量分为各维度的加权和：
-
-$$\text{Score}(D) = \frac{|\{x \in D : \text{pass}(x)\}|}{|D|} \times 100\%$$
-
-| 通过率 | 评级 | 建议 |
+| Rule ID | Severity | Description |
 |:---|:---|:---|
-| $\geq 90\%$ | Excellent | 可直接使用 |
-| $\geq 70\%$ | Good | 建议修复警告 |
-| $\geq 50\%$ | Fair | 需要处理错误 |
-| $< 50\%$ | Poor | 严重质量问题 |
+| `required_fields` | Error | Verifies required fields exist |
+| `non_empty` | Error | Verifies key fields are non-empty |
+| `format_valid` | Error | Validates field data types |
+| `score_valid` | Error | Checks score range bounds |
+| `length_bounds` | Warning | Checks text length limits |
+| `pii_detection` | Warning | Detects emails, phone numbers, and ID numbers |
+| `garbled_text` | Warning | Flags garbled / corrupted characters |
+| `repetitive_text` | Warning | Flags excessive repetition within text |
+| `language_consistency` | Info | Checks language consistency (ZH/EN/JA/KO/RU/AR/TH) |
 
-### Statistical Anomaly Detection
+<details>
+<summary>YAML custom rules</summary>
 
-**IQR 方法**（默认）：
+```yaml
+# rules.yaml
+rules:
+  - field: instruction
+    check: min_length
+    value: 10
+    severity: error
 
-$$\text{outlier}(x) \iff x < Q_1 - 1.5 \cdot \text{IQR} \;\lor\; x > Q_3 + 1.5 \cdot \text{IQR}$$
+  - field: response
+    check: max_length
+    value: 10000
+    severity: warning
 
-其中 $\text{IQR} = Q_3 - Q_1$（四分位距）。
+  - field: category
+    check: enum
+    values: ["qa", "chat", "code", "math"]
+    severity: error
+```
 
-**Z-score 方法**：
+```bash
+knowlyr-datacheck check data.json --rules-file rules.yaml
+```
 
-$$\text{outlier}(x) \iff \left|\frac{x - \mu}{\sigma}\right| > k, \quad k = 3$$
+</details>
 
-两种方法分别应用于数值字段（直接取值）和字符串字段（取长度），样本量 $\geq 10$ 时自动启用。
+---
 
-### Near-Duplicate Detection
+## Anomaly Detection
 
-基于 n-gram Jaccard 相似度的近似重复检测：
+Pure-Python IQR and Z-score anomaly detection runs automatically when sample count $\geq 10$, covering both numeric values (e.g., `score=999`) and string lengths (abnormally short/long text):
 
-$$J(A, B) = \frac{|G_n(A) \cap G_n(B)|}{|G_n(A) \cup G_n(B)|}$$
+```python
+from datacheck.anomaly import detect_anomalies
 
-其中 $G_n(\cdot)$ 为 n-gram 集合。当 $J(A, B) > \theta$（默认 $\theta = 0.8$）时判定为近似重复。
+anomalies = detect_anomalies(samples)
+for field, info in anomalies.items():
+    print(f"{field}: {info['outlier_count']} outliers, range [{info['bounds']['lower']}, {info['bounds']['upper']}]")
+```
+
+---
+
+## MCP Server
+
+```json
+{
+  "mcpServers": {
+    "knowlyr-datacheck": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/data-check", "run", "python", "-m", "datacheck.mcp_server"]
+    }
+  }
+}
+```
+
+| Tool | Description |
+|:---|:---|
+| `check_file` | Validate a data file |
+| `check_directory` | Batch-validate a directory |
+| `validate_schema` | Validate a schema file |
+| `infer_schema` | Infer a schema from data |
+| `detect_anomalies` | Run statistical anomaly detection |
+| `fix_data` | Auto-fix (dedup, trim whitespace, redact PII) |
+| `diff_reports` | Compare two quality reports |
+| `list_rules` | List available rules |
+| `validate_recipe` | Validate DataRecipe analysis outputs |
+| `export_report` | Export quality reports |
+| `llm_check` | Run LLM semantic evaluation |
+
+---
+
+## GitHub Actions &amp; CLI Reference
+
+Use DataCheck directly as a CI data quality gate:
+
+```yaml
+- uses: actions/setup-python@v5
+  with:
+    python-version: '3.12'
+- run: pip install knowlyr-datacheck
+- run: knowlyr-datacheck check data.json --threshold 0.9 --strict
+```
+
+<details>
+<summary>Full CLI command list</summary>
+
+| Command | Description |
+|:---|:---|
+| `knowlyr-datacheck check <file\|dir>` | Run quality checks |
+| `knowlyr-datacheck check ... -s schema.json` | Specify schema |
+| `knowlyr-datacheck check ... -o report.md` | Write report to file |
+| `knowlyr-datacheck check ... -f html\|json\|md` | Select report format |
+| `knowlyr-datacheck check ... --sample 1000` | Sample large datasets |
+| `knowlyr-datacheck check ... --threshold 0.9` | Enforce pass-rate threshold |
+| `knowlyr-datacheck check ... --ruleset sft\|preference\|llm` | Choose preset ruleset |
+| `knowlyr-datacheck check ... --rules-file rules.yaml` | Load custom YAML rules |
+| `knowlyr-datacheck infer <file> -o schema.json` | Infer schema |
+| `knowlyr-datacheck fix <file> -o fixed.jsonl` | Auto-fix issues |
+| `knowlyr-datacheck fix ... --strip-pii` | Redact PII |
+| `knowlyr-datacheck diff <v1> <v2>` | Diff two reports |
+| `knowlyr-datacheck watch <file\|dir>` | Watch for file changes |
+| `knowlyr-datacheck validate <dir>` | Validate DataRecipe output |
+| `knowlyr-datacheck rules` | List all rules |
+
+</details>
 
 ---
 
@@ -129,297 +267,73 @@ graph LR
 
 ### Layered Architecture
 
-| 层 | 模块 | 职责 |
+| Layer | Module | Responsibility |
 |:---|:---|:---|
-| **Rules** | `rules/` | 9 条内置规则 + YAML 自定义规则 + 4 种预设规则集 |
-| **Anomaly** | `anomaly.py` | IQR / Z-score 双方法，数值 + 长度异常检测 |
-| **Schema** | `schema.py` | 自动推断字段类型、约束、必填项 |
-| **Report** | `report.py` | Markdown / JSON / HTML 三格式报告生成 |
-| **Fix** | `fix.py` | 去重 · 去空白 · PII 脱敏自动修复 |
-| **Diff** | `diff.py` | 两次报告对比，量化质量变化 |
-| **LLM** | `llm/` | Anthropic / OpenAI 指令清晰度和回复相关性评估 |
-| **Watch** | `watch.py` | 文件变更自动重检，防抖机制 |
-| **Interface** | `cli.py` · `mcp_server.py` | CLI + MCP 11 工具 |
+| **Rules** | `rules/` | 9 built-in rules, YAML custom rules, 4 preset rulesets |
+| **Anomaly** | `anomaly.py` | IQR / Z-score outlier detection for numeric values and text lengths |
+| **Schema** | `schema.py` | Automatic inference of field types, constraints, and required keys |
+| **Report** | `report.py` | Markdown, JSON, and HTML report generation |
+| **Fix** | `fix.py` | Deduplication, whitespace cleanup, and PII redaction |
+| **Diff** | `diff.py` | Report comparison quantifying before/after improvements |
+| **LLM** | `llm/` | Anthropic / OpenAI evaluation of instruction clarity and relevance |
+| **Watch** | `watch.py` | Debounced file-change re-validation |
+| **Interface** | `cli.py` · `mcp_server.py` | CLI + 11 MCP tools |
 
 ---
 
-## Key Innovations
+## Problem Statement
 
-### 1. Composable Rule Engine
+Quality validation for LLM datasets commonly hits three issues:
 
-9 条内置规则覆盖四个质量维度，可通过 YAML 自定义规则扩展，无需写 Python 代码：
+| Core Problem | Formalization | Limitation of Ad-Hoc Scripts | DataCheck Approach |
+|:---|:---|:---|:---|
+| **Validation Fragmentation** | Checks live in one-off scripts and are rewritten per project | No reusable rule engine or standard presets | 9 built-in rules + YAML custom rules + 4 presets (`default`, `sft`, `preference`, `llm`) |
+| **Anomaly Invisibility** | Distribution outliers ($\exists x \in D: \|x - \mu\| > k\sigma$) hide inside large files | Manual spot checks miss tail anomalies | Zero-dependency IQR / Z-score detection over numeric and length distributions |
+| **Feedback Disconnection** | Validation and cleanup run separately without verifying improvement | No structured before/after measurement | End-to-end check → fix → report diff workflow |
 
-| 规则 | 级别 | 说明 |
+---
+
+## Formal Framework
+
+### Quality Dimensions
+
+Data quality is defined as a 4-dimensional vector $Q(D) = \langle Q_c, Q_u, Q_v, Q_a \rangle$:
+
+| Dimension | Symbol | Metric | Rules |
+|:---|:---|:---|:---|
+| **Completeness** | $Q_c$ | $1 - \lvert\{x: \exists f \in F_{\text{req}}, x.f = \emptyset\}\rvert / \lvert D\rvert$ | `required_fields`, `non_empty` |
+| **Uniqueness** | $Q_u$ | $1 - \lvert\text{dup}(D)\rvert / \lvert D\rvert$ | `duplicate`, `near_duplicate` |
+| **Validity** | $Q_v$ | $1 - \lvert\{x: \neg \text{valid}(x)\}\rvert / \lvert D\rvert$ | `format_valid`, `length_bounds`, `score_valid` |
+| **Compliance** | $Q_a$ | $1 - \lvert\{x: \text{pii}(x) \lor \text{garbled}(x)\}\rvert / \lvert D\rvert$ | `pii_detection`, `garbled_text` |
+
+### Composite Quality Score
+
+$$\text{Score}(D) = \frac{|\{x \in D : \text{pass}(x)\}|}{|D|} \times 100\%$$
+
+| Pass Rate | Rating | Action |
 |:---|:---|:---|
-| `required_fields` | Error | 必填字段检查 |
-| `non_empty` | Error | 关键字段非空检查 |
-| `format_valid` | Error | 数据类型校验 |
-| `score_valid` | Error | 评分范围有效性 |
-| `length_bounds` | Warning | 文本长度边界 |
-| `pii_detection` | Warning | 邮箱 / 手机号 / 身份证号检测 |
-| `garbled_text` | Warning | 乱码 / 异常字符检测 |
-| `repetitive_text` | Warning | 文本内过度重复检测 |
-| `language_consistency` | Info | 多语言一致性（中/英/日/韩/俄/阿拉伯/泰） |
+| $\geq 90\%$ | Excellent | Ready to use |
+| $\geq 70\%$ | Good | Review warnings |
+| $\geq 50\%$ | Fair | Fix errors before training |
+| $< 50\%$ | Poor | Major data issues |
 
-4 种预设规则集：`default`（通用）、`sft`（SFT 数据专用）、`preference`（偏好数据专用）、`llm`（LLM 质量评估）。
+### Statistical Anomaly Detection
 
-<details>
-<summary>YAML 自定义规则</summary>
+**IQR method** (default):
 
-```yaml
-# rules.yaml
-rules:
-  - field: instruction
-    check: min_length
-    value: 10
-    severity: error
+$$\text{outlier}(x) \iff x < Q_1 - 1.5 \cdot \text{IQR} \;\lor\; x > Q_3 + 1.5 \cdot \text{IQR}, \quad \text{IQR} = Q_3 - Q_1$$
 
-  - field: response
-    check: max_length
-    value: 10000
-    severity: warning
+**Z-score method**:
 
-  - field: category
-    check: enum
-    values: ["qa", "chat", "code", "math"]
-    severity: error
-```
+$$\text{outlier}(x) \iff \left|\frac{x - \mu}{\sigma}\right| > k, \quad k = 3$$
 
-```bash
-knowlyr-datacheck check data.json --rules-file rules.yaml
-```
+### Near-Duplicate Detection
 
-</details>
+n-gram Jaccard similarity:
 
-### 2. Dual-Method Statistical Anomaly Detection
+$$J(A, B) = \frac{|G_n(A) \cap G_n(B)|}{|G_n(A) \cup G_n(B)|}$$
 
-IQR 和 Z-score 双方法自动检测数值和长度异常值，纯 Python 实现无外部依赖。样本量 $\geq 10$ 时自动启用。
-
-```bash
-knowlyr-datacheck check data.json    # 自动包含异常检测
-```
-
-| 字段类型 | 检测内容 | 方法 |
-|:---|:---|:---|
-| 数值字段 | 极端值（如 score=999） | IQR / Z-score |
-| 字符串字段 | 异常长/短文本 | IQR / Z-score (on length) |
-
-### 3. End-to-End Quality Pipeline
-
-验证 → 修复 → 对比，完整闭环：
-
-```bash
-# 1. 初次质检
-knowlyr-datacheck check data.jsonl -o report_v1.json -f json
-
-# 2. 自动修复（去重 + 去空白 + PII 脱敏）
-knowlyr-datacheck fix data.jsonl -o fixed.jsonl --strip-pii
-
-# 3. 再次质检
-knowlyr-datacheck check fixed.jsonl -o report_v2.json -f json
-
-# 4. 对比改进
-knowlyr-datacheck diff report_v1.json report_v2.json
-```
-
-Watch 模式支持文件变更自动重检（防抖机制，默认 2 秒）：
-
-```bash
-knowlyr-datacheck watch ./data/ --debounce 3 --ruleset sft
-```
-
-### 4. LLM-Assisted Quality Evaluation
-
-使用 Anthropic / OpenAI 评估指令清晰度和回复相关性——超越规则检查的语义级质量评估：
-
-```bash
-knowlyr-datacheck check data.json --ruleset llm
-knowlyr-datacheck check data.json --ruleset llm --llm-provider openai
-```
-
-### 5. Schema Inference and Batch Processing
-
-从数据文件自动推断 Schema（字段类型、约束、必填项），支持批量目录扫描：
-
-```bash
-# Schema 推断
-knowlyr-datacheck infer data.jsonl -o schema.json
-
-# 批量检查（递归扫描所有数据文件）
-knowlyr-datacheck check ./data/ --pattern "*.jsonl" -o report.html -f html
-
-# 采样检查（大数据集）
-knowlyr-datacheck check data.jsonl --sample 1000
-```
-
----
-
-## Quick Start
-
-```bash
-pip install knowlyr-datacheck
-```
-
-<details>
-<summary>可选依赖</summary>
-
-```bash
-pip install knowlyr-datacheck[stats]    # 统计分析 (numpy, scipy)
-pip install knowlyr-datacheck[mcp]      # MCP 服务器
-pip install knowlyr-datacheck[llm]      # LLM 智能检查
-pip install knowlyr-datacheck[yaml]     # YAML 规则配置
-pip install knowlyr-datacheck[watch]    # Watch 模式
-pip install knowlyr-datacheck[all]      # 全部功能
-```
-
-</details>
-
-```bash
-# 基础检查（支持 JSON / JSONL / CSV）
-knowlyr-datacheck check data.json
-
-# 指定 Schema + 输出报告
-knowlyr-datacheck check data.json -s schema.json -o report.md
-
-# HTML 报告
-knowlyr-datacheck check data.json -o report.html -f html
-
-# CI 集成：设定通过率阈值
-knowlyr-datacheck check data.json --threshold 0.9 --strict
-
-# 数据修复
-knowlyr-datacheck fix data.jsonl -o fixed.jsonl --strip-pii
-```
-
-<details>
-<summary>Python SDK</summary>
-
-```python
-from datacheck import DataChecker, QualityReport
-
-checker = DataChecker()
-result = checker.check_file("data.json", schema_path="schema.json")
-
-report = QualityReport(result)
-report.print_summary()
-report.save("./report.md")
-```
-
-</details>
-
-<details>
-<summary>DataRecipe 集成</summary>
-
-```bash
-# 验证 DataRecipe 分析结果中的合成数据
-knowlyr-datacheck validate ./analysis_output/my_dataset/
-knowlyr-datacheck validate ./analysis_output/my_dataset/ -d custom_data.json
-```
-
-</details>
-
----
-
-## Quality Rules
-
-<details>
-<summary>规则详情</summary>
-
-| 规则 ID | 级别 | 说明 |
-|:---|:---|:---|
-| `required_fields` | Error | 检查必填字段是否存在 |
-| `non_empty` | Error | 检查关键字段是否为空 |
-| `format_valid` | Error | 检查数据类型是否正确 |
-| `score_valid` | Error | 检查评分范围有效性 |
-| `length_bounds` | Warning | 文本长度范围检查 |
-| `pii_detection` | Warning | 邮箱 / 手机号 / 身份证号 |
-| `garbled_text` | Warning | 乱码 / 异常字符 |
-| `repetitive_text` | Warning | 文本内过度重复 |
-| `language_consistency` | Info | 多语言一致性 |
-
-</details>
-
----
-
-## Anomaly Detection
-
-IQR / Z-score 双方法，样本量 $\geq 10$ 时自动启用：
-
-```python
-from datacheck.anomaly import detect_anomalies
-
-anomalies = detect_anomalies(samples)
-for field, info in anomalies.items():
-    print(f"{field}: {info['outlier_count']} outliers, range [{info['bounds']['lower']}, {info['bounds']['upper']}]")
-```
-
----
-
-## MCP Server
-
-```json
-{
-  "mcpServers": {
-    "knowlyr-datacheck": {
-      "command": "uv",
-      "args": ["--directory", "/path/to/data-check", "run", "python", "-m", "datacheck.mcp_server"]
-    }
-  }
-}
-```
-
-| Tool | Description |
-|:---|:---|
-| `check_file` | 检查数据文件质量 |
-| `check_directory` | 批量检查目录 |
-| `validate_schema` | 验证 Schema 格式 |
-| `infer_schema` | 从数据推断 Schema |
-| `detect_anomalies` | 统计异常检测 |
-| `fix_data` | 自动修复（去重/去空白/PII 脱敏） |
-| `diff_reports` | 两次报告对比 |
-| `list_rules` | 列出可用规则 |
-| `validate_recipe` | 验证 DataRecipe 分析结果 |
-| `export_report` | 导出质量报告 |
-| `llm_check` | LLM 质量评估 |
-
----
-
-## GitHub Actions
-
-```yaml
-- uses: actions/setup-python@v5
-  with:
-    python-version: '3.12'
-- run: pip install knowlyr-datacheck
-- run: knowlyr-datacheck check data.json --threshold 0.9 --strict
-```
-
----
-
-## CLI Reference
-
-<details>
-<summary>完整命令列表</summary>
-
-| 命令 | 功能 |
-|:---|:---|
-| `knowlyr-datacheck check <file\|dir>` | 检查数据质量 |
-| `knowlyr-datacheck check ... -s schema.json` | 指定 Schema |
-| `knowlyr-datacheck check ... -o report.md` | 输出报告 |
-| `knowlyr-datacheck check ... -f html\|json\|md` | 报告格式 |
-| `knowlyr-datacheck check ... --sample 1000` | 采样检查 |
-| `knowlyr-datacheck check ... --threshold 0.9` | 通过率阈值 |
-| `knowlyr-datacheck check ... --ruleset sft\|preference\|llm` | 预设规则集 |
-| `knowlyr-datacheck check ... --rules-file rules.yaml` | 自定义规则 |
-| `knowlyr-datacheck infer <file> -o schema.json` | Schema 推断 |
-| `knowlyr-datacheck fix <file> -o fixed.jsonl` | 自动修复 |
-| `knowlyr-datacheck fix ... --strip-pii` | PII 脱敏 |
-| `knowlyr-datacheck diff <v1> <v2>` | 报告对比 |
-| `knowlyr-datacheck watch <file\|dir>` | Watch 模式 |
-| `knowlyr-datacheck validate <dir>` | DataRecipe 结果验证 |
-| `knowlyr-datacheck rules` | 列出所有规则 |
-
-</details>
+Records with $J(A, B) > \theta$ (default $\theta = 0.8$) are flagged as near-duplicates.
 
 ---
 
@@ -439,10 +353,10 @@ graph LR
     Crew["Crew<br/>Deliberation Engine"]
     Agent["Agent<br/>RL Framework"]
     ID["ID<br/>Identity Runtime"]
-    Crew -.->|能力定义| ID
-    ID -.->|身份 + 记忆| Crew
-    Crew -.->|轨迹 + 奖励| Agent
-    Agent -.->|优化策略| Crew
+    Crew -.->|Capability definition| ID
+    ID -.->|Identity + memory| Crew
+    Crew -.->|Trajectories + rewards| Agent
+    Agent -.->|Optimized policies| Crew
 
     style Check fill:#0969da,color:#fff,stroke:#0969da
     style Crew fill:#2da44e,color:#fff,stroke:#2da44e
@@ -459,14 +373,14 @@ graph LR
 
 | Layer | Project | Description | Repo |
 |:---|:---|:---|:---|
-| Discovery | **AI Dataset Radar** | 数据集竞争情报、趋势分析 | [GitHub](https://github.com/liuxiaotong/ai-dataset-radar) |
-| Analysis | **DataRecipe** | 逆向分析、Schema 提取、成本估算 | [GitHub](https://github.com/knowlyr/data-recipe) |
-| Production | **DataSynth** / **DataLabel** | LLM 批量合成 / 轻量标注 | [GitHub](https://github.com/knowlyr/data-synth) · [GitHub](https://github.com/knowlyr/data-label) |
-| Quality | **DataCheck** | 规则验证 · 异常检测 · 分布分析 · 自动修复 | You are here |
-| Audit | **ModelAudit** | 蒸馏检测、模型指纹 | [GitHub](https://github.com/knowlyr/model-audit) |
-| Identity | **knowlyr-id** | 身份系统 + AI 员工运行时 | — |
-| Deliberation | **ensoul** | 对抗式多智能体协商 · 持久记忆进化 · MCP 原生 | [GitHub](https://github.com/knowlyr/ensoul) |
-| Agent Training | **knowlyr-gym** | Gymnasium 风格 RL 框架 · 过程奖励模型 · SFT/DPO/GRPO | [GitHub](https://github.com/knowlyr/knowlyr-gym) |
+| Discovery | **AI Dataset Radar** | Dataset competitive intelligence and trend tracking | [GitHub](https://github.com/liuxiaotong/ai-dataset-radar) |
+| Analysis | **DataRecipe** | Reverse analysis, schema extraction, cost estimation | [GitHub](https://github.com/knowlyr/data-recipe) |
+| Production | **DataSynth** / **DataLabel** | LLM batch synthesis / lightweight annotation | [GitHub](https://github.com/knowlyr/data-synth) · [GitHub](https://github.com/knowlyr/data-label) |
+| Quality | **DataCheck** | Rule validation, anomaly detection, distribution analysis, auto-fix | You are here |
+| Audit | **ModelAudit** | Distillation detection, model fingerprinting | [GitHub](https://github.com/knowlyr/model-audit) |
+| Identity | **knowlyr-id** | Identity system + AI employee runtime | — |
+| Deliberation | **ensoul** | Structured dialectical deliberation, persistent memory, MCP-native | [GitHub](https://github.com/knowlyr/ensoul) |
+| Agent Training | **knowlyr-gym** | Gymnasium-style RL framework, process reward models, SFT/DPO/GRPO | [GitHub](https://github.com/knowlyr/knowlyr-gym) |
 
 ---
 
@@ -475,21 +389,21 @@ graph LR
 ```bash
 git clone https://github.com/knowlyr/data-check.git
 cd data-check
-pip install -e ".[all,dev]"
+pip install -e ".[dev,mcp]" "mcp>=1.0,<2.0"
 pytest
 ```
 
-**CI**: GitHub Actions，Python 3.10+。Tag push 自动发布 PyPI + GitHub Release。
+CI runs on GitHub Actions across Python 3.10–3.13. Tag pushes publish to PyPI and GitHub Releases automatically.
 
 ---
 
 ## References
 
-- **Data Quality Dimensions** — Wang, R.Y. & Strong, D.M., 1996. *Beyond Accuracy: What Data Quality Means to Data Consumers.* Journal of Management Information Systems — 数据质量的经典四维模型
-- **Confident Learning** — Northcutt, C. et al., 2021. *Confident Learning: Estimating Uncertainty in Dataset Labels.* JAIR — 标签噪声检测
-- **Anomaly Detection** — Hodge, V. & Austin, J., 2004. *A Survey of Outlier Detection Methodologies.* Artificial Intelligence Review — 异常检测方法综述
-- **Near-Duplicate Detection** — Broder, A., 1997. *On the Resemblance and Containment of Documents.* SEQUENCES — n-gram Jaccard 近似重复检测
-- **Data Cleaning** — Rahm, E. & Do, H.H., 2000. *Data Cleaning: Problems and Current Approaches.* IEEE Data Engineering Bulletin — 数据清洗问题与方法
+- **Data Quality Dimensions** — Wang, R.Y. & Strong, D.M., 1996. *Beyond Accuracy: What Data Quality Means to Data Consumers.* Journal of Management Information Systems
+- **Confident Learning** — Northcutt, C. et al., 2021. *Confident Learning: Estimating Uncertainty in Dataset Labels.* JAIR
+- **Anomaly Detection** — Hodge, V. & Austin, J., 2004. *A Survey of Outlier Detection Methodologies.* Artificial Intelligence Review
+- **Near-Duplicate Detection** — Broder, A., 1997. *On the Resemblance and Containment of Documents.* SEQUENCES
+- **Data Cleaning** — Rahm, E. & Do, H.H., 2000. *Data Cleaning: Problems and Current Approaches.* IEEE Data Engineering Bulletin
 
 ---
 
