@@ -101,7 +101,7 @@ report.print_summary()
 
 ## Ecosystem
 
-DataCheck is part of the **knowlyr** data infrastructure:
+DataCheck is part of the **Knowlyr** data infrastructure:
 
 | Layer | Project | Role |
 |:---|:---|:---|
@@ -113,7 +113,8 @@ DataCheck is part of the **knowlyr** data infrastructure:
 
 <div align="center">
 <br/>
-<a href="https://github.com/liuxiaotong/data-check">GitHub</a> · <a href="https://pypi.org/project/knowlyr-datacheck/">PyPI</a>
+<a href="https://knowlyr.com/en/opensource/data-check.html">Project Page</a> · <a href="https://github.com/knowlyr/data-check">GitHub</a> · <a href="https://pypi.org/project/knowlyr-datacheck/">PyPI</a>
 <br/><br/>
-<sub><a href="https://github.com/liuxiaotong">knowlyr</a> — multi-dimensional data quality validation with statistical anomaly detection</sub>
+<sub>DataCheck — multi-dimensional data quality validation with statistical anomaly detection</sub><br/>
+<sub>Built by <a href="https://github.com/knowlyr">Knowlyr（集识光年）</a> · <a href="https://knowlyr.com">knowlyr.com</a> · <a href="https://knowlyrlab.com">Seven Eighths Lab</a></sub>
 </div>
