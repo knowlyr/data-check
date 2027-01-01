@@ -345,7 +345,7 @@ $$J(A, B) = \frac{|G_n(A) \cap G_n(B)|}{|G_n(A) \cup G_n(B)|}$$
 
 ```mermaid
 graph LR
-    Radar["Radar<br/>数据发现"] --> Recipe["Recipe<br/>逆向分析"]
+    Radar["Radar<br/>数据发现"] --> Recipe["Recipe<br/>数据集解析"]
     Recipe --> Synth["Synth<br/>数据合成"]
     Recipe --> Label["Label<br/>数据标注"]
     Synth --> Check["Check<br/>质量验证"]
